@@ -13,8 +13,9 @@
 
   var SOCKET_URL = String(window.BATAL_SOCKET_URL || '').replace(/\/$/, '');
   if (!SOCKET_URL && /^https?:$/.test(location.protocol)) SOCKET_URL = location.origin;
-  var JOIN_TIMEOUT_MS = 12000;
-  var CREATE_TIMEOUT_MS = 15000;
+  var JOIN_TIMEOUT_MS = 45000;
+  var CREATE_TIMEOUT_MS = 70000;
+  var WARMUP_AFTER_MS = 6000;
 
   var state = {
     socket: null,
@@ -52,7 +53,7 @@
 
   function statusText() {
     if (state.connected) return 'متصل بسيرفر الغرف';
-    if (state.connecting) return 'جارٍ الاتصال بسيرفر الغرف…';
+    if (state.connecting) return state.attempts > 1 ? 'السيرفر بيصحّى… جارٍ إعادة المحاولة' : 'جارٍ الاتصال بسيرفر الغرف…';
     if (state.everConnected) return 'انقطع الاتصال — جارٍ إعادة المحاولة…';
     if (state.lastError === 'sio-lib-failed') return 'تعذر تحميل عميل السيرفر — تحقق من الإنترنت';
     return 'جارٍ الاتصال بسيرفر الغرف…';
@@ -65,6 +66,10 @@
   function connect() {
     if (state.connecting || state.connected || !SOCKET_URL) return;
     state.connecting = true;
+    clearTimeout(state.warmupTimer);
+    state.warmupTimer = setTimeout(function () {
+      if (!state.connected) notify('السيرفر بيصحّى من النوم… استنى لحظة (ممكن توصل نص دقيقة).');
+    }, WARMUP_AFTER_MS);
     loadClient(function (err) {
       if (err) {
         state.connecting = false;
@@ -86,6 +91,7 @@
         state.socket = socket;
 
         socket.on('connect', function () {
+          clearTimeout(state.warmupTimer);
           state.connected = true;
           state.connecting = false;
           state.attempts = 0;
@@ -188,6 +194,8 @@
     var origGetStatus = Net.getStatus.bind(Net);
 
     Net.sio = state;
+    // القناة القديمة /ws بترمي 502 وتزحم الكونسول — السوكيت بقى الأساسي
+    Net._connectLocalServerWs = function () { };
 
     Net.getStatus = function () {
       var base = origGetStatus();
