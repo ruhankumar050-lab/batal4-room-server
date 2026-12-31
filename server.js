@@ -194,9 +194,23 @@ io.on('connection', (socket) => {
     const peerId = cleanPeer(data.peerId) || cleanPeer(socket.id);
     const name = cleanName(data.name);
     const hero = cleanHero(data.hero);
-    let code = cleanCode(data.code);
-    if (code.length !== 6 || rooms.has(code)) code = newCode();
-    while (rooms.has(code)) code = newCode();
+    // الكود ممكن ييجي من العميل (التطبيق بيولّده ويعرضه في الواجهة واللينك)،
+    // وإلا السيرفر يولّده. لو العميل بعت كود غير صالح أو مستخدم بنرفض بوضوح
+    // بدل ما نغيّر الكود عليه من غير ما يعرف.
+    const wantsCode = String(data.code || '').trim().length > 0;
+    let code;
+    if (wantsCode) {
+      code = cleanCode(data.code);
+      if (code.length !== 6) {
+        return reply(ack, { ok: false, error: 'كود الغرفة لازم يكون ٦ حروف أو أرقام.' }, 'room:error');
+      }
+      if (rooms.has(code)) {
+        return reply(ack, { ok: false, error: 'الكود ده مستخدم في غرفة شغالة — جرّب كود تاني.' }, 'room:error');
+      }
+    } else {
+      code = newCode();
+      while (rooms.has(code)) code = newCode();
+    }
 
     const room = {
       code,

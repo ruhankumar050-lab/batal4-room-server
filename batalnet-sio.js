@@ -281,7 +281,8 @@
           state.socket.emit('room:create', {
             peerId: Net.peerId,
             name: info.name || '',
-            hero: info.hero || ''
+            hero: info.hero || '',
+            code: info.code || ''
           }, function (res) {
             if (done) return;
             done = true;
